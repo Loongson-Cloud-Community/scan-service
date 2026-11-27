@@ -1,10 +1,7 @@
 FROM lcr.loongnix.cn/loongnix-server/loongnix-server:23.3
-RUN sed -i '/\[updates\]/,/enabled=/ s/enabled=1/enabled=0/' /etc/yum.repos.d/Loongnix-Server.repo
-# 删除无效的 RPM 宏定义，恢复 RPM 默认配置
-RUN sed -i '/^%_install_langs[[:space:]]*$/d' /etc/rpm/macros.image-language-conf
 
-ARG CVE_BIN_TOOL_RELEASE=20261106
-ARG CVE_BIN_TOOL_ARCHIVE=cve-bin-tool-20261106-la64-py311.tar.gz
+ARG CVE_BIN_TOOL_RELEASE=20261124
+ARG CVE_BIN_TOOL_ARCHIVE=cve-bin-tool-${CVE_BIN_TOOL_RELEASE}-la64-py311.tar.gz
 ARG JENKINS_AGENT_JAR_URL
 
 ENV PATH="/usr/lib/jvm/jdk-25.0.4/bin:/cve-bin-tool/.venv/bin:${PATH}" \

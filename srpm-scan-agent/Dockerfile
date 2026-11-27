@@ -1,5 +1,4 @@
 FROM lcr.loongnix.cn/loongnix-server/loongnix-server:23.3
-RUN sed -i '/\[updates\]/,/enabled=/ s/enabled=1/enabled=0/' /etc/yum.repos.d/Loongnix-Server.repo
 
 ARG JENKINS_AGENT_JAR_URL
 
