@@ -40,7 +40,7 @@ Agent 提供以下命令：
 接入顺序为：发送 `started` → 扫描 → 用 Jenkins `archiveArtifacts` 归档 → 发送
 `completed`；扫描执行失败则发送 `failed`。通知失败可用 `replay` 补发。
 产物目录使用 `rpm-scan-artifacts/<构建号>/<SHA256>/`，完整接入约定见
-[Jenkins 接入说明](../scan-results-portal/docs/jenkins-integration.md)。
+[Jenkins 接入说明](../docs/jenkins-integration.html)。
 
 ## 更新漏洞库
 

@@ -36,7 +36,7 @@
 [RPM Agent](../rpm-scan-agent/README.md#jenkins-接入) 或
 [SRPM Agent](../srpm-scan-agent/README.md#jenkins-接入) 提供的 `send-*-event` 工具通知门户，
 并用 `archiveArtifacts` 保存扫描结果；无需自行拼接 HTTP 请求。
-更多约定见 [Jenkins 接入说明](docs/jenkins-integration.md)。
+更多约定见 [Jenkins 接入说明](../docs/jenkins-integration.html)。
 
 ## 扫描状态
 

@@ -21,8 +21,8 @@ scan-service/
 ├── scan-results-portal/     门户
 ├── rpm-scan-agent/          RPM 扫描 Agent
 ├── srpm-scan-agent/         SRPM 扫描 Agent
-├── OVERVIEW.md              框架与交互说明
-└── PORTAL-DEPLOYMENT.md     部署入口约定
+├── OVERVIEW.md              框架与交互说明 
+└── docs/                    部署约定文档
 ```
 
 三个组件均为本仓库的普通目录，统一版本管理。
@@ -49,5 +49,5 @@ scan-service/
 ## 更多
 
 组件交互与运行原理请阅读 [OVERVIEW.md](OVERVIEW.md)。
-[PORTAL-DEPLOYMENT.md](PORTAL-DEPLOYMENT.md) 是为后续接入统一公网入口预留的临时部署约定文件；
+[PORTAL-DEPLOYMENT.md](docs/PORTAL-DEPLOYMENT.md) 是为后续接入统一公网入口预留的临时部署约定文件；
 当前测试环境仍使用 HTTP。

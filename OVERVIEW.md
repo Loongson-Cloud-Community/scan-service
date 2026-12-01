@@ -33,6 +33,6 @@ Agent 主动连接外部 Jenkins；门户也需要能够访问 Jenkins 的构建
 输入包、漏洞库和 Agent 工作目录由宿主机挂载提供；工作目录也保存待补发通知。
 Jenkins 保留归档报告，PostgreSQL 保留门户数据。门户不代替 Jenkins 管理产物保留周期。
 
-目录、权限、配置与工具用法见各组件 README；通知与归档约定见
-[Jenkins 接入说明](scan-results-portal/docs/jenkins-integration.md)。
-公网接入前需确认[部署入口约定](PORTAL-DEPLOYMENT.md)。
+目录、权限、配置与工具用法见各组件 README；接入已有 Jenkins 的约定细则见
+[Jenkins 接入说明](docs/jenkins-integration.html)。
+公网接入前需确认[部署入口约定](docs/PORTAL-DEPLOYMENT.md)。

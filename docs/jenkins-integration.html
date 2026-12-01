@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="基于当前 scan-service 源码的 Jenkins / OBS 扫描接入说明，包含架构、部署配置、工具调用和接入边界。">
+  <title>Scan Service · Jenkins / OBS 接入指南</title>
+  <style>
+    :root{--ink:#17233d;--muted:#65728a;--line:#e1e7ef;--paper:#fff;--bg:#f5f7fb;--blue:#265ed8;--purple:#7551cb;--teal:#087e82;--amber:#a85b09;--red:#c23d4d;--radius:16px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:32px}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans CJK SC","Microsoft YaHei",sans-serif}a{color:var(--blue);text-underline-offset:4px}button,input{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid #6ea0fc;outline-offset:4px}code{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:.87em;overflow-wrap:anywhere}p code,li code,td code{background:#eef2f8;border-radius:4px;padding:2px 5px}h1,h2,h3,h4,p{margin-top:0}h1{font-size:clamp(32px,4vw,49px);line-height:1.2;letter-spacing:-1.6px;margin:17px 0 20px}h2{font-size:27px;letter-spacing:-.6px;line-height:1.35;margin-bottom:12px}h3{font-size:19px;line-height:1.5;margin-bottom:12px}h4{font-size:15px;margin:22px 0 8px}p:last-child{margin-bottom:0}ul,ol{padding-left:22px}li+li{margin-top:7px}section{margin-bottom:55px}.layout{max-width:1570px;margin:0 auto;display:grid;grid-template-columns:230px minmax(0,1fr);gap:44px;padding:36px 42px 60px}.sidebar{position:sticky;top:32px;height:calc(100vh - 64px);display:flex;flex-direction:column;align-self:start}.brand{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:750;color:var(--ink);text-decoration:none}.brand-mark{display:grid;place-items:center;background:var(--ink);color:#fff;border-radius:12px;width:41px;height:41px;font-size:19px}.brand-sub{font-size:11px;color:var(--muted);font-weight:500;letter-spacing:1px}.side-label{font-size:11px;font-weight:750;letter-spacing:1.8px;color:#8b95a9;margin:38px 0 12px}.toc{display:flex;flex-direction:column;gap:4px}.toc a{color:var(--muted);text-decoration:none;padding:10px 12px;border-radius:8px;font-size:14px}.toc a:hover,.toc a.active{background:#e8eefc;color:var(--blue)}.toc span{display:inline-block;width:26px;font:12px monospace;opacity:.65}.side-note{margin-top:auto;padding-top:25px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.side-note strong{color:var(--ink);display:block;margin-bottom:5px}.side-actions{margin-top:18px}.plain-button{border:1px solid #d4dce8;background:white;color:var(--ink);border-radius:8px;font-size:12px;padding:7px 11px}.plain-button:hover{border-color:var(--blue);color:var(--blue)}main{min-width:0}.hero{padding:32px 0 15px;max-width:850px}.eyebrow{font:750 11px/1.4 monospace;letter-spacing:2px;color:var(--blue)}.hero p{font-size:17px;color:var(--muted);max-width:760px}.meta{display:flex;flex-wrap:wrap;gap:10px;margin:23px 0 28px}.tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;line-height:1.5;padding:4px 9px;border-radius:20px;white-space:nowrap;background:#edf1f7;color:#59667e}.tag.implemented{background:#e5f5f0;color:#13765c}.tag.integration{background:#fff1dc;color:#9e5d12}.tag.policy{background:#eee9fb;color:#7145b4}.tag::before{content:"";width:5px;height:5px;background:currentColor;border-radius:50%}.section-head{display:flex;gap:17px;align-items:flex-start;margin-bottom:24px}.section-num{font:14px monospace;color:#9ba7bc;padding-top:7px;min-width:24px}.lead{color:var(--muted);margin:0}.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:25px;margin-bottom:18px}.card.flush{padding:0;overflow:hidden}.card-head{padding:19px 23px;border-bottom:1px solid var(--line);display:flex;gap:15px;justify-content:space-between;align-items:center}.card-head h3{font-size:15px;margin:0}.small{font-size:12px;color:var(--muted)}.note{background:#ecf2ff;border-left:3px solid #5684e9;padding:15px 19px;border-radius:0 9px 9px 0;font-size:14px;margin:20px 0}.note.amber{background:#fff6e7;border-color:#dba03f}.note strong{color:var(--ink)}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}.grid2>.card{margin:0}.legend{display:flex;flex-wrap:wrap;gap:8px}.diagram-scroll{overflow-x:auto;padding:12px 14px 0}.flow-svg{display:block;width:100%;min-width:900px;height:auto}.flow-svg text{font-family:inherit}.flow-svg .node{cursor:pointer;outline:none}.flow-svg .node rect{transition:stroke-width .15s,filter .15s}.flow-svg .node:hover rect,.flow-svg .node:focus rect,.flow-svg .node.selected rect{stroke-width:2.5;filter:drop-shadow(0 3px 4px #192a4620)}.flow-svg .title{font-size:16px;font-weight:750;fill:var(--ink)}.flow-svg .sub{font-size:11px;fill:#69758d}.flow-svg .tiny{font-size:11px;fill:#68758d}.flow-svg .connector{cursor:pointer;outline:none}.flow-svg .connector .hit{stroke:transparent;stroke-width:20;fill:none}.flow-svg .connector:focus .hit,.flow-svg .connector:hover .hit{stroke:#dbe6fc80}.flow-svg .connector text{font-size:11px;fill:#65728a}.flow-svg .badge{font-size:10px;font-weight:750}.flow-legend{display:flex;gap:18px;flex-wrap:wrap;padding:0 22px 17px;font-size:11px;color:var(--muted)}.dot{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:6px;background:var(--purple)}.dot.obs{background:var(--blue)}.dot.gate{background:#d89432}.detail-drawer{border-top:1px solid var(--line);background:#f8faff;padding:20px 24px;min-height:120px;position:relative}.detail-drawer h4{margin:0 0 6px;font-size:15px}.detail-drawer p{font-size:13px;color:#58667f;margin:0}.detail-drawer code{font-size:12px}.drawer-close{position:absolute;right:13px;top:11px;background:none;border:0;color:#8390a5;font-size:21px;line-height:1;padding:7px}.drawer-body{padding-right:25px}.relation-svg{display:block;width:100%;min-width:820px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}th{font-weight:750;font-size:12px;background:#f6f8fc;color:#53617a}th,td{padding:12px 15px;border-bottom:1px solid var(--line);vertical-align:top}th+th,td+td{border-left:1px solid #edf0f5}tr:last-child td{border-bottom:0}td:first-child{font-weight:600}td ul{margin:0;padding-left:17px}table code{font-size:11.5px}.wide-config td:first-child{width:36%}.step-list{list-style:none;counter-reset:steps;padding:0}.step-list>li{counter-increment:steps;position:relative;padding:0 0 24px 40px;margin:0}.step-list>li::before{content:counter(steps,decimal-leading-zero);position:absolute;left:0;top:1px;width:27px;height:27px;border:1px solid #d2dcf1;color:var(--blue);background:#eff4ff;border-radius:8px;text-align:center;font:12px/26px monospace}.step-list h4{margin:0 0 7px}.step-list p{font-size:14px;color:var(--muted)}details{border:1px solid var(--line);border-radius:12px;background:#fff;margin:13px 0;overflow:hidden}summary{padding:16px 20px;font-weight:700;font-size:14px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px}summary::-webkit-details-marker{display:none}summary::before{content:"+";color:#8a97af;font:18px monospace}details[open]>summary::before{content:"−"}details[open]>summary{border-bottom:1px solid var(--line)}.details-body{padding:20px}.summary-meta{margin-left:auto;font-size:11px;color:var(--muted);font-weight:500}.code-block{background:#142139;border-radius:12px;margin:15px 0 20px;overflow:hidden;position:relative}.code-head{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid #ffffff18;color:#a6b6d1;font:11px monospace}.copy{border:1px solid #ffffff2e;border-radius:5px;background:#ffffff08;color:#d0d9e8;font-size:11px;padding:2px 9px}.copy:hover{background:#ffffff18}pre{margin:0;padding:18px 20px;overflow:auto;color:#dfe7f5;font-size:12px;line-height:1.8;tab-size:2}pre code{font-size:inherit;white-space:pre;overflow-wrap:normal}.sequence{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px;margin:18px 0}.sequence b{padding:6px 10px;border-radius:6px;background:#eef2fa;font-weight:650}.sequence span{color:#a4afc0}.source{display:block;font-size:11px;color:#7c899f;margin-top:13px;overflow-wrap:anywhere}.pill-list{display:flex;flex-wrap:wrap;gap:7px}.pill-list code{background:#edf2f9;padding:4px 8px;border-radius:6px;font-size:11px}.state{font:700 11px monospace;padding:4px 7px;border-radius:5px;display:inline-block}.state.running{background:#f3eafb;color:#844db5}.state.finished{background:#e6f5ec;color:#26764c}.state.failed{background:#fce9ed;color:#b6384a}.state.unavailable{background:#edf0f4;color:#687489}.checklist{list-style:none;padding:0}.checklist li{position:relative;padding-left:26px;font-size:14px}.checklist li::before{content:"✓";position:absolute;left:0;color:var(--teal);font-weight:750}.anchor-card{scroll-margin-top:30px}.two-lines{display:block}.text-link{font-weight:600}.flow-status{color:var(--teal)}.inline-alert{font-weight:700;color:var(--amber)}footer{border-top:1px solid var(--line);padding-top:20px;color:#8793a7;font-size:11px;display:flex;justify-content:space-between;gap:15px}.top-link{color:#65728a;text-decoration:none}.nojs{padding:15px 20px;background:#fff6e7;font-size:13px}.print-only{display:none}
+    .code-block pre code{background:transparent;border-radius:0;padding:0
+    @media(min-width:1600px){.layout{gap:58px}}
+    @media(max-width:1100px){.layout{grid-template-columns:180px minmax(0,1fr);gap:24px;padding:25px}.grid2{grid-template-columns:1fr}.sidebar{top:25px}.brand{font-size:14px}.summary-meta{display:none}}
+    @media(max-width:760px){.layout{display:block;padding:18px}.sidebar{position:static;height:auto;display:block}.brand-sub{display:none}.brand-mark{width:32px;height:32px;font-size:15px;border-radius:9px}.side-label,.side-note{display:none}.toc{flex-direction:row;overflow:auto;gap:0;margin:18px 0 5px;white-space:nowrap}.toc a{font-size:12px;padding:7px 10px}.toc span{width:20px}.hero{padding-top:20px}.hero p{font-size:15px}.card{padding:18px}.card.flush{padding:0}h2{font-size:23px}.card-head{padding:16px;align-items:flex-start}.section-head{gap:10px}.detail-drawer{padding:17px}.section-num{min-width:20px}section{margin-bottom:38px}.side-actions{display:none}.legend{gap:5px}.tag{font-size:10px}th,td{padding:10px 12px}pre{padding:15px;font-size:11px}footer{display:block}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+    @media print{body{background:white;font-size:10pt}.layout{display:block;padding:0;max-width:none}.sidebar,.copy,.drawer-close,.top-link{display:none!important}.hero{padding-top:0}h1{font-size:28pt}h2{font-size:18pt}section{margin-bottom:24px}.card,details{break-inside:avoid}.diagram-scroll{overflow:visible;padding:5px}.flow-svg,.relation-svg{min-width:0;width:100%}.grid2{display:block}.grid2 .card{margin-bottom:12px}.code-block{background:#f5f6f8;border:1px solid #ddd}.code-head{color:#53617a;border-color:#ddd}pre{color:#17233d;white-space:pre-wrap;font-size:8pt}pre code{white-space:pre-wrap;overflow-wrap:anywhere}.print-only{display:block}.card-head{padding:12px 16px}.detail-drawer{min-height:0}.source{font-size:8pt}footer{font-size:8pt}}
+  </style>
+</head>
+<body id="top">
+<div class="layout">
+  <aside class="sidebar" aria-label="文档导航">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">S</span><span>Scan Service<span class="brand-sub two-lines">JENKINS / OBS INTEGRATION</span></span></a>
+    <div class="side-label">INTEGRATION GUIDE</div>
+    <nav class="toc">
+      <a href="#architecture" class="active"><span>01</span>架构与执行顺序</a>
+      <a href="#deployment"><span>02</span>组件与必要配置</a>
+      <a href="#pipeline"><span>03</span>Pipeline 调用规则</a>
+      <a href="#operations"><span>04</span>验收与运行约定</a>
+      <a href="#sources"><span>05</span>源码依据</a>
+    </nav>
+    <div class="side-note"><strong>面向现有 Jenkins CI</strong>保留 OBS 构建能力，接入两个扫描节点与结果门户。<div class="side-actions"><button class="plain-button" id="print-button" type="button">打印 / 保存为 PDF</button></div></div>
+  </aside>
+  <main>
+    <header class="hero">
+      <div class="eyebrow">BUILD → SCAN → DECIDE</div>
+      <h1>把扫描接入<br>RPM 包构建流水线。</h1>
+      <p>Jenkins 负责调度，OBS 负责构建，两类 Agent 执行扫描，Scan Results Portal 汇总结果。下文给出接入现有 CI 时的配置、命令与交付约定。</p>
+      <div class="meta"><span class="tag">源码核对 · 2026-12-01</span><span class="tag">离线可阅读 · 无外部资源</span></div>
+    </header>
+
+    <section id="architecture">
+      <div class="section-head"><span class="section-num">01</span><div><h2>架构与执行顺序</h2><p class="lead">横向流程代表目标 CI 的执行顺序。点击节点或箭头展开说明。</p></div></div>
+      <div class="card flush">
+        <div class="card-head"><h3>从源码包到二进制包</h3></div>
+        <div class="diagram-scroll">
+          <svg class="flow-svg" viewBox="0 0 1240 245" role="group" aria-labelledby="flow-title flow-desc">
+            <title id="flow-title">OBS、SRPM 扫描、Gate、RPM 构建与 RPM 扫描的顺序</title>
+            <desc id="flow-desc">OBS 构建 SRPM，交给 SRPM Agent 使用 csmock 和白名单过滤器扫描；由 Jenkins Gate 决定继续 OBS 构建 RPM 或终止，再交给 RPM Agent 扫描，后续流程待定。Gate 是需要在现有 CI 中补充的策略。</desc>
+            <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#90a1ba"/></marker><marker id="red-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#d86775"/></marker></defs>
+            <g class="connector" data-info="handoff" role="button" tabindex="0" aria-label="查看 SRPM 文件交接说明" aria-controls="flow-detail" aria-expanded="false"><path class="hit" d="M190 83H222"/><path d="M190 83H220" stroke="#90a1ba" stroke-width="1.8" marker-end="url(#arrow)"/><text x="204" y="62" text-anchor="middle">交接</text></g>
+            <g class="connector" data-info="gate" role="button" tabindex="0" aria-label="查看过滤结果与 Gate 的关系" aria-controls="flow-detail" aria-expanded="false"><path class="hit" d="M395 83H428"/><path d="M395 83H426" stroke="#90a1ba" stroke-width="1.8" marker-end="url(#arrow)"/></g>
+            <g class="connector" data-info="pass" role="button" tabindex="0" aria-label="查看 Gate 放行条件" aria-controls="flow-detail" aria-expanded="false"><path class="hit" d="M601 83H634"/><path d="M601 83H632" stroke="#90a1ba" stroke-width="1.8" marker-end="url(#arrow)"/><text x="617" y="62" text-anchor="middle">通过</text></g>
+            <g class="connector" data-info="handoff-rpm" role="button" tabindex="0" aria-label="查看 RPM 文件交接说明" aria-controls="flow-detail" aria-expanded="false"><path class="hit" d="M807 83H840"/><path d="M807 83H838" stroke="#90a1ba" stroke-width="1.8" marker-end="url(#arrow)"/><text x="822" y="62" text-anchor="middle">交接</text></g>
+            <g class="connector" data-info="decision" role="button" tabindex="0" aria-label="查看 RPM 扫描后的决策说明" aria-controls="flow-detail" aria-expanded="false"><path class="hit" d="M1013 83H1046"/><path d="M1013 83H1044" stroke="#90a1ba" stroke-width="1.8" marker-end="url(#arrow)"/></g>
+            <g class="node" data-info="obs-srpm" role="button" tabindex="0" aria-label="展开 OBS 构建 SRPM" aria-controls="flow-detail" aria-expanded="false"><rect x="16" y="40" width="174" height="86" rx="12" fill="#edf3ff" stroke="#9bb7ed"/><text class="title" x="103" y="76" text-anchor="middle">构建 SRPM</text><text class="sub" x="103" y="101" text-anchor="middle">OBS · 现有 CI</text></g>
+            <g class="node" data-info="srpm" role="button" tabindex="0" aria-label="展开 SRPM 扫描与白名单过滤" aria-controls="flow-detail" aria-expanded="false"><rect x="222" y="40" width="173" height="86" rx="12" fill="#f2edfc" stroke="#b5a0de"/><text class="title" x="308" y="76" text-anchor="middle">SRPM 扫描</text><text class="sub" x="308" y="101" text-anchor="middle">csmock + 白名单</text></g>
+            <g class="node" data-info="gate" role="button" tabindex="0" aria-label="展开需接入的 SRPM Gate" aria-controls="flow-detail" aria-expanded="false"><rect x="428" y="40" width="173" height="86" rx="12" fill="#fff5e3" stroke="#d9af67" stroke-dasharray="5 3"/><text class="title" x="514" y="76" text-anchor="middle">SRPM Gate</text><text class="sub" x="514" y="101" text-anchor="middle">Jenkins · 需补充</text></g>
+            <g class="node" data-info="obs-rpm" role="button" tabindex="0" aria-label="展开 OBS 构建 RPM" aria-controls="flow-detail" aria-expanded="false"><rect x="634" y="40" width="173" height="86" rx="12" fill="#edf3ff" stroke="#9bb7ed"/><text class="title" x="720" y="76" text-anchor="middle">构建 RPM</text><text class="sub" x="720" y="101" text-anchor="middle">OBS · 现有 CI</text></g>
+            <g class="node" data-info="rpm" role="button" tabindex="0" aria-label="展开 RPM 漏洞扫描" aria-controls="flow-detail" aria-expanded="false"><rect x="840" y="40" width="173" height="86" rx="12" fill="#e8f6f5" stroke="#8fc5c1"/><text class="title" x="926" y="76" text-anchor="middle">RPM 扫描</text><text class="sub" x="926" y="101" text-anchor="middle">cve-bin-tool</text></g>
+            <g class="node" data-info="decision" role="button" tabindex="0" aria-label="展开后续策略边界" aria-controls="flow-detail" aria-expanded="false"><rect x="1046" y="40" width="173" height="86" rx="12" fill="#f1f3f7" stroke="#b9c1cf" stroke-dasharray="5 3"/><text class="title" x="1132" y="76" text-anchor="middle">后续流程</text><text class="sub" x="1132" y="101" text-anchor="middle">按漏洞策略 · 待定</text></g>
+            <g class="connector" data-info="stop" role="button" tabindex="0" aria-label="查看终止条件" aria-controls="flow-detail" aria-expanded="false"><path class="hit" d="M514 127V177"/><path d="M514 127V175" stroke="#d86775" stroke-width="1.6" marker-end="url(#red-arrow)"/><text x="530" y="155">不通过 / 扫描失败</text></g>
+            <g class="node" data-info="stop" role="button" tabindex="0" aria-label="展开终止流程" aria-controls="flow-detail" aria-expanded="false"><rect x="450" y="182" width="129" height="36" rx="8" fill="#fcecf0" stroke="#e1a4af"/><text x="514" y="205" text-anchor="middle" fill="#b23f51" font-size="13" font-weight="700">终止流程</text></g>
+          </svg>
+        </div>
+        <div class="detail-drawer" id="flow-detail" aria-live="polite" hidden><button type="button" class="drawer-close" data-close="flow" aria-label="收起流程说明">×</button><div class="drawer-body"></div></div>
+      </div>
+      <div class="card flush">
+        <div class="card-head"><h3>调度、事件与数据分别走哪条路径</h3><span class="small">点击节点或连线查看职责</span></div>
+        <div class="diagram-scroll">
+          <svg class="relation-svg flow-svg" viewBox="0 0 1180 204" role="group" aria-labelledby="relation-title relation-desc">
+            <title id="relation-title">Jenkins、Agent、Portal 与数据库交互</title><desc id="relation-desc">Agent 通过 WebSocket 连接 Jenkins；Agent 发送扫描事件到 Portal；Portal 使用只读 Jenkins API 获取产物并保存结构化结果到 PostgreSQL，浏览器通过 Portal 查看与下载报告。</desc>
+            <g class="connector" data-info="websocket" role="button" tabindex="0" aria-label="查看 Jenkins Agent 连接" aria-controls="relation-detail" aria-expanded="false"><path class="hit" d="M208 66H352"/><path d="M208 66H350" stroke="#90a1ba" stroke-width="1.8" marker-end="url(#arrow)"/><text x="279" y="48" text-anchor="middle">WebSocket / 调度</text></g>
+            <g class="connector" data-info="events" role="button" tabindex="0" aria-label="查看扫描事件上报" aria-controls="relation-detail" aria-expanded="false"><path class="hit" d="M540 66H684"/><path d="M540 66H682" stroke="#90a1ba" stroke-width="1.8" marker-end="url(#arrow)"/><text x="612" y="48" text-anchor="middle">事件 POST</text></g>
+            <g class="connector" data-info="database" role="button" tabindex="0" aria-label="查看数据库保存内容" aria-controls="relation-detail" aria-expanded="false"><path class="hit" d="M872 66H1016"/><path d="M872 66H1014" stroke="#90a1ba" stroke-width="1.8" marker-end="url(#arrow)"/><text x="944" y="48" text-anchor="middle">索引 / 结构化结果</text></g>
+            <g class="connector" data-info="artifacts" role="button" tabindex="0" aria-label="查看 Portal 从 Jenkins 拉取归档产物" aria-controls="relation-detail" aria-expanded="false"><path class="hit" d="M778 105V153H112V105"/><path d="M778 105V153H112V107" fill="none" stroke="#90a1ba" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/><rect x="328" y="141" width="236" height="25" rx="5" fill="white"/><text x="446" y="158" text-anchor="middle">Portal → Jenkins：REST GET / 产物</text></g>
+            <g class="node" data-info="jenkins" role="button" tabindex="0" aria-label="展开 Jenkins Controller 职责" aria-controls="relation-detail" aria-expanded="false"><rect x="20" y="28" width="188" height="77" rx="11" fill="#edf3ff" stroke="#9bb7ed"/><text class="title" x="114" y="60" text-anchor="middle">Jenkins</text><text class="sub" x="114" y="84" text-anchor="middle">Pipeline · 调度 · 归档</text></g>
+            <g class="node" data-info="agents" role="button" tabindex="0" aria-label="展开两个扫描 Agent" aria-controls="relation-detail" aria-expanded="false"><rect x="352" y="28" width="188" height="77" rx="11" fill="#f2edfc" stroke="#b5a0de"/><text class="title" x="446" y="60" text-anchor="middle">两类扫描 Agent</text><text class="sub" x="446" y="84" text-anchor="middle">SRPM / RPM 独立节点</text></g>
+            <g class="node" data-info="portal" role="button" tabindex="0" aria-label="展开扫描门户" aria-controls="relation-detail" aria-expanded="false"><rect x="684" y="28" width="188" height="77" rx="11" fill="#e8f6f5" stroke="#8fc5c1"/><text class="title" x="778" y="60" text-anchor="middle">Results Portal</text><text class="sub" x="778" y="84" text-anchor="middle">/srpm · /rpm</text></g>
+            <g class="node" data-info="database" role="button" tabindex="0" aria-label="展开 PostgreSQL" aria-controls="relation-detail" aria-expanded="false"><rect x="1016" y="28" width="146" height="77" rx="11" fill="#f1f3f7" stroke="#b9c1cf"/><text class="title" x="1089" y="60" text-anchor="middle">PostgreSQL</text><text class="sub" x="1089" y="84" text-anchor="middle">独立容器</text></g>
+          </svg>
+        </div>
+        <div class="detail-drawer" id="relation-detail" aria-live="polite" hidden><button type="button" class="drawer-close" data-close="relation" aria-label="收起交互说明">×</button><div class="drawer-body"></div></div>
+      </div>
+      <noscript><div class="nojs">JavaScript 未启用时，图表仍可阅读；节点说明与复制按钮不可交互。以下正文包含全部必要信息。</div></noscript>
+      <div class="note amber"><strong>当前已测试流程与目标流程的差异。</strong> <code>docs/demo/parallel-scan-pipeline</code> 测试时是两个扫描分支并行，输入是预先放好的包；没有 OBS 构建 stage，也没有 SRPM Gate。正式接入应复用通知、扫描、归档逻辑，将阶段改为上图的顺序。白名单过滤已经存在，但过滤本身不会决定是否启动 RPM 构建。</div>
+    </section>
+
+    <section id="deployment">
+      <div class="section-head"><span class="section-num">02</span><div><h2>组件与必要配置</h2><p class="lead">部署一个 scan-service 栈，向现有 Jenkins 增加两个独立的入站节点。</p></div></div>
+      <ol class="step-list">
+        <li><h4>创建 Jenkins 节点与凭据</h4><p>创建两个 Permanent Agent，启动方式选择入站连接；分别配置标签 <code>srpm-scan</code>、<code>rpm-scan</code>，远端工作目录均为 <code>/home/jenkins/agent</code>。将节点名与各自 Secret 填入栈配置。标签是 Pipeline 调度入口，与节点名称是两回事。</p><p>创建一个 Secret text 凭据 <code>scan-service-ingest-token</code>，值与门户的 <code>SCAN_SERVICE_INGEST_TOKEN</code> 一致，供 Pipeline 绑定。Portal 另使用可读相关 Job、构建及产物的 Jenkins API 账号；这不是 Agent 的入站 Secret。</p></li>
+        <li><h4>准备输入目录与持久化目录</h4><p>OBS 导出的包必须先进入对应 Agent 可见的输入目录。扫描工具只接收文件名，不会自动到 OBS 下载包，也不会从别的节点工作区取文件。</p></li>
+        <li><h4>填写配置，构建并启动</h4><p>以下命令在 <code>scan-service/</code> 根目录执行。两个 Agent 的 Docker build context 当前是整个项目根目录，需要同时包含 <code>common/</code> 公共事件客户端。</p>
+          <div class="code-block"><div class="code-head"><span>HOST · 首次部署</span><button type="button" class="copy">复制</button></div><pre><code>cp .env.example .env
+# 填写 .env 中的地址、凭据、UID/GID 与宿主机目录后启动
+docker compose up -d --build
+
+# 首次 RPM 扫描前初始化漏洞数据库；以后定期独立执行
+docker compose --profile cve-db run --rm cve-db-update</code></pre></div>
+        </li>
+      </ol>
+      <div class="card flush">
+        <div class="card-head"><h3>目录与数据归属</h3><span class="small">下面的 *_HOST_PATH 均为扫描宿主机路径</span></div>
+        <div class="table-wrap"><table><thead><tr><th>配置或数据</th><th>容器内位置</th><th>功能与要求</th></tr></thead><tbody>
+          <tr><td><code>SRPM_SCAN_INPUT_HOST_PATH</code></td><td><code>/scan-input</code>（SRPM Agent，只读）</td><td>待扫描 SRPM 的目录。当前工具只接受直接位于该目录的常规非空文件，不接受输入文件为符号链接。</td></tr>
+          <tr><td><code>RPM_SCAN_INPUT_HOST_PATH</code></td><td><code>/scan-input</code>（RPM Agent，只读）</td><td>待扫描 RPM 的目录。与 SRPM 目录分别配置。</td></tr>
+          <tr><td><code>SRPM_SCAN_AGENT_WORKSPACE_HOST_PATH</code></td><td><code>/home/jenkins/agent</code></td><td>保存 SRPM 节点工作区、扫描输出、Remoting 数据和扫描事件待发通知；Agent 用户可写。</td></tr>
+          <tr><td><code>RPM_SCAN_AGENT_WORKSPACE_HOST_PATH</code></td><td><code>/home/jenkins/agent</code></td><td>保存 RPM 节点工作区、扫描输出、Remoting 数据和扫描事件待发通知；Agent 用户可写。</td></tr>
+          <tr><td><code>RPM_SCAN_CVE_DB_HOST_PATH</code></td><td><code>/data/cve-db</code></td><td>持久化漏洞库与锁文件，Agent 用户可写。更新任务与扫描使用同一个目录。</td></tr>
+          <tr><td>PostgreSQL 命名卷</td><td><code>/var/lib/postgresql/data</code></td><td>卷名 <code>scanportal_pgdata</code>。保存门户索引与结构化结果，不能代替 Jenkins 产物存储。</td></tr>
+          <tr><td>Jenkins 构建归档</td><td>由现有 Jenkins 管理</td><td><code>archiveArtifacts</code> 负责上传到当前构建。保留策略需覆盖门户预期的查询期限。</td></tr>
+        </tbody></table></div>
+      </div>
+      <div class="note">共享输入目录时，同名文件的投递与扫描应串行化，或为不同扫描节点配置独立输入根目录，确保计算哈希后直到扫描结束，输入内容不会被另一构建覆盖。</div>
+
+      <details open><summary>公共配置与 Jenkins 连接<span class="summary-meta">所有部署均需核对</span></summary><div class="details-body">
+        <div class="table-wrap"><table class="wide-config"><thead><tr><th>.env 参数</th><th>含义与填写规则</th></tr></thead><tbody>
+          <tr><td><code>AGENT_UID</code> / <code>AGENT_GID</code></td><td>构建两个 Agent 时创建 <code>jenkins</code> 用户使用的数字身份；匹配工作区、缓存等可写目录。输入目录只需可读、可遍历。</td></tr>
+          <tr><td><code>JENKINS_URL</code></td><td>两个 Agent 连接的 Controller 地址，必须从扫描容器可达。</td></tr>
+          <tr><td><code>JENKINS_AGENT_JAR_URL</code></td><td>构建 Agent 镜像时下载 <code>agent.jar</code> 的地址，通常为 <code>https://&lt;jenkins&gt;/jnlpJars/agent.jar</code>。当前 Agent 镜像内准备了 Java 25。</td></tr>
+          <tr><td><code>JENKINS_BASE_URL</code></td><td>Portal 查询构建与下载归档的地址，必须从 Portal 容器可达；可与 Agent 使用同一 Jenkins 地址。</td></tr>
+          <tr><td><code>SRPM_SCAN_AGENT_NAME</code> / <code>SRPM_SCAN_AGENT_SECRET</code></td><td>SRPM 入站节点名称与 Secret，必须与 Jenkins 节点设置一致。</td></tr>
+          <tr><td><code>RPM_SCAN_AGENT_NAME</code> / <code>RPM_SCAN_AGENT_SECRET</code></td><td>RPM 入站节点名称与 Secret；不要与另一个节点复用身份。</td></tr>
+          <tr><td><code>SCAN_RESULTS_PORTAL_URL</code></td><td>Agent 上报事件的地址。Compose 栈内默认 <code>http://scan-results-portal:8080</code>；外部 Agent 不能直接使用该 Docker 服务名，需改为可达地址。</td></tr>
+        </tbody></table></div>
+        <p class="source">依据：docker-compose.yml · .env.example · 两个 Agent 的 Dockerfile 与 jenkins-agent-entrypoint。</p>
+      </div></details>
+      <details><summary>SRPM Agent 与 csmock<span class="summary-meta">源码扫描 / 白名单</span></summary><div class="details-body">
+        <div class="table-wrap"><table class="wide-config"><thead><tr><th>必要配置</th><th>当前行为</th></tr></thead><tbody>
+          <tr><td><code>CSMOCK_IMAGE</code></td><td>默认 <code>lcr.loongnix.cn/library/csmock:3.8.7</code>。SRPM Agent 本身不含 csmock；每个包启动一次性扫描容器。</td></tr>
+          <tr><td><code>MOCK_CONFIG</code></td><td>默认 <code>loongnix-server-23-loongarch64</code>。配置必须存在于 csmock 镜像，仓库与依赖须支持目标 SRPM。</td></tr>
+          <tr><td><code>CSMOCK_TOOLS</code></td><td>默认 <code>cppcheck,clang,gcc,shellcheck</code>；逗号分隔的插件名。实际工具由 csmock 镜像提供。</td></tr>
+          <tr><td><code>DOCKER_GID</code></td><td>填写 <code>stat -c '%g' /var/run/docker.sock</code> 的结果。Compose 将宿主 Docker socket 和 CLI 挂入此 Agent，赋予其启动 csmock 容器的能力。</td></tr>
+          <tr><td>扫描隔离</td><td>每次只将当前 SRPM 文件只读绑定到一次性容器，并绑定该次输出子目录。mock 目录不持久化，避免并发共享 buildroot 锁。</td></tr>
+        </tbody></table></div>
+        <h4>白名单过滤已经在扫描命令里</h4>
+        <div class="code-block"><div class="code-head"><span>内部 csmock 参数 · 由 run-srpm-scan 组装</span><button type="button" class="copy">复制</button></div><pre><code>--kfp-git-url https://github.com/Loongson-Cloud-Community/known-false-positives.git</code></pre></div>
+        <p>该仓库用于过滤已知误报或已接受的诊断，URL 直接写在 <code>run-srpm-scan</code> 中，无可设置的环境变量。更换仓库需要修改该脚本并重建 Agent。</p>
+        <p><strong>过滤器不等于 Gate。</strong>调用方需要根据过滤后的有效结果决定是否进入 RPM 构建。</p>
+        <p class="source">依据：srpm-scan-agent/scripts/run-srpm-scan。</p>
+      </div></details>
+      <details><summary>RPM Agent 与漏洞数据库<span class="summary-meta">二进制漏洞扫描</span></summary><div class="details-body">
+        <p>当前 Dockerfile 使用 <a href="https://github.com/loongarch64-releases/cve-bin-tool"><code>loongarch64-releases/cve-bin-tool</code></a> 的发布包安装 cve-bin-tool 到 <code>/cve-bin-tool</code>，将其 <code>.venv/bin</code> 加入 PATH；更新扫描工具版本需调整 <code>CVE_BIN_TOOL_RELEASE</code> 后重建 Agent。Pipeline 调用封装好的 <code>run-rpm-scan</code>，无需自行激活 Python 虚拟环境。</p>
+        <div class="table-wrap"><table class="wide-config"><thead><tr><th>配置</th><th>要求</th></tr></thead><tbody>
+          <tr><td><code>CVE_UPDATE_MODE=never</code></td><td>扫描固定读取已有漏洞库，不能在每个包扫描时更新；其他值会被扫描脚本拒绝。</td></tr>
+          <tr><td><code>RPM_SCAN_CVE_DB_HOST_PATH</code></td><td>首次初始化和定期更新使用同一缓存；扫描持共享文件锁，更新持排他锁。</td></tr>
+          <tr><td><code>CVE_DB_UPDATE_LOCK_TIMEOUT</code></td><td>更新漏洞库需等待正在扫描的进程释放锁，该配置定义等待时间上限；0 表示不等待。</td></tr>
+          <tr><td><code>CVE_DB_UPDATE_TIMEOUT</code></td><td>单次漏洞库更新总时限；0 表示不限制。</td></tr>
+        </tbody></table></div>
+        <h4>扫描工具实际使用的参数</h4>
+        <div class="code-block"><div class="code-head"><span>内部执行 · 输出由包装脚本管理</span><button type="button" class="copy">复制</button></div><pre><code>cve-bin-tool --update never --detailed \
+  --format csv,json,html \
+  --output-file "$OUTPUT_DIR/scan-results" \
+  "/scan-input/$RPM_NAME"</code></pre></div>
+        <p>工具原始退出码 0 和 1 均可对应一次正常扫描（分别表示未发现/发现 CVE）；<code>run-rpm-scan</code> 会继续检查三种报告及 JSON 顶层结构，通过后自身返回 0（供 pipeline 决策使用）。原始退出码仍保存在 <code>scan-manifest.json</code> 的 <code>scanner.exit_code</code>。</p>
+        <p class="source">依据：rpm-scan-agent/Dockerfile · libexec/rpm-scan-agent/scan · scripts/update-cve-db。</p>
+      </div></details>
+      <details><summary>Portal、PostgreSQL 与访问入口<span class="summary-meta">展示 / 解析 / 持久化</span></summary><div class="details-body">
+        <div class="table-wrap"><table class="wide-config"><thead><tr><th>配置</th><th>要求</th></tr></thead><tbody>
+          <tr><td><code>POSTGRES_PASSWORD</code> / <code>DATABASE_URL</code></td><td>密码一致。栈内连接为 <code>postgres:5432</code>，数据库及账号均为 <code>scanportal</code>。当前 Compose 使用 <code>lcr.loongnix.cn/library/postgres:17-alpine3.23</code> 镜像。</td></tr>
+          <tr><td><code>JENKINS_USER</code> / <code>JENKINS_TOKEN</code></td><td>专用只读 API 凭据，需能读取所有接入 Job、构建和归档；不需赋予触发构建或修改 Job 的权限。</td></tr>
+          <tr><td><code>SCAN_SERVICE_INGEST_TOKEN</code></td><td>与 Jenkins Secret text 凭据相同。只在调用事件工具时通过凭据绑定传入。</td></tr>
+          <tr><td><code>SCAN_SERVICE_OPERATOR_TOKEN</code></td><td>内部补偿同步专用；留空会禁用主动同步。正常扫描不需要绑定该凭据。</td></tr>
+          <tr><td><code>PORTAL_BIND_ADDRESS</code> / <code>PORTAL_HTTP_PORT</code></td><td>当前测试默认 <code>0.0.0.0:8081</code>；页面入口 <code>/srpm</code>、<code>/rpm</code>。正式对外入口按约定配置，见 <code>PORTAL-DEPLOYMENT.md</code>。</td></tr>
+          <tr><td><code>config/config.yaml</code></td><td>设置补偿同步上限、解析与下载限额、UI 时区和分页。多数情况下无需更改此配置文件。</td></tr>
+        </tbody></table></div>
+        <p>Portal 收到完成事件后，后台从 Jenkins 读取产物并解析；浏览器经 Portal 查看和下载报告。数据库保存任务及结构化结果，完整原始报告仍依赖 Jenkins 的归档保留策略。</p>
+        <p class="source">依据：docker-compose.yml · scan-results-portal/README.md · config/config.yaml · 两类事件 API。</p>
+      </div></details>
+      <div class="card flush">
+        <div class="card-head"><h3>接入前验证这四条网络路径</h3></div>
+        <div class="table-wrap"><table><thead><tr><th>方向</th><th>用途</th><th>地址来源</th></tr></thead><tbody>
+          <tr><td>扫描 Agent → Jenkins</td><td>入站 WebSocket 连接和任务执行；本实现不依赖额外开放 TCP Agent 端口。</td><td><code>JENKINS_URL</code></td></tr>
+          <tr><td>扫描 Agent → Portal</td><td>发送 <code>started / completed / failed</code> 事件。</td><td><code>SCAN_RESULTS_PORTAL_URL</code></td></tr>
+          <tr><td>Portal → Jenkins</td><td>读取构建元数据和已归档的扫描文件。</td><td><code>JENKINS_BASE_URL</code> 与只读 API 凭据</td></tr>
+          <tr><td>扫描容器 / 更新任务 → 软件仓库</td><td>SRPM 的 mock 依赖仓库与 KFP 仓库；RPM 漏洞库更新所需的数据源。</td><td>mock 配置、固定过滤仓库 URL、数据库更新配置</td></tr>
+        </tbody></table></div>
+      </div>
+    </section>
+
+    <section id="pipeline">
+      <div class="section-head"><span class="section-num">03</span><div><h2>Pipeline 调用规则</h2><p class="lead">从测试模板 <code>docs/demo/parallel-scan-pipeline</code>提炼出的必备顺序：登记 → 扫描 → 归档 → 通知完成。OBS 构建和 Gate 由现有 CI 编排。</p></div></div>
+      <div class="card">
+        <h3>先确定任务粒度，再调整阶段顺序</h3>
+        <p>顶层使用 <code>agent none</code>，在 SRPM 阶段选择 <code>srpm-scan</code>，RPM 阶段选择 <code>rpm-scan</code>；OBS 阶段继续使用原来的构建节点。保留 Jenkins 自动提供的 <code>JOB_NAME</code>、<code>BUILD_NUMBER</code>，不要手工覆盖。</p>
+        <div class="table-wrap"><table><thead><tr><th>类型</th><th>门户任务唯一身份</th><th>对现有 CI 的要求</th></tr></thead><tbody>
+          <tr><td>SRPM</td><td><code>JOB_NAME + BUILD_NUMBER</code></td><td>同一 Jenkins 构建只对应一个 SRPM 扫描任务。多个源码包应拆成子 Job 构建，不能在同一构建内循环上报不同 SRPM。</td></tr>
+          <tr><td>RPM</td><td><code>JOB_NAME + BUILD_NUMBER + scan_key</code></td><td>一个 SRPM 可构建出多个 RPM，通过 scan_key（固定使用 RPM 的 SHA256）区分，每个包单独扫描、通知、归档。同一构建内相同内容只登记一次。</td></tr>
+        </tbody></table></div>
+        <p class="small" style="margin-top:14px">多个 Job 的任务可直接汇总到门户，无需配置 Job 名称清单。发生冲突时 API 返回 409。已进入 FINISHED / FAILED 的记录不会因晚到事件重新变成 RUNNING。需要一次新的扫描记录时使用新的 Jenkins 构建号。</p>
+      </div>
+      <div class="note amber"><strong>顺序调整是接入要求。</strong>将测试模板中的顶层 <code>parallel</code> 改为串行阶段：OBS SRPM → SRPM 扫描并归档 → Gate → OBS RPM → RPM   扫描。</div>
+
+      <details open><summary>A · SRPM 扫描的必备调用<span class="summary-meta">在 srpm-scan 节点执行</span></summary><div class="details-body">
+        <p>OBS 交接完成后，<code>SRPM_NAME</code> 是 <code>/scan-input</code> 下的实际文件名。以下是需嵌入现有阶段的核心片段；异常处理按后面的失败规则补齐，不是包含 OBS 和 Gate 的完整 Jenkinsfile。</p>
+        <div class="code-block"><div class="code-head"><span>GROOVY · 输入、登记与执行</span><button type="button" class="copy">复制</button></div><pre><code>// 本阶段：agent { label 'srpm-scan' }
+// 输入：SRPM_NAME；例如 curl-8.4.0-16.lns23.src.rpm
+withCredentials([string(credentialsId: 'scan-service-ingest-token',
+                        variable: 'SCAN_SERVICE_INGEST_TOKEN')]) {
+  script {
+    env.SRPM_INPUT_NAME = params.SRPM_NAME.trim()
+    env.SRPM_SCAN_OUTPUT_DIR = "srpm-scan-artifacts/${env.BUILD_NUMBER}"
+    sh '''
+      set -eu
+      test -s "/scan-input/$SRPM_INPUT_NAME"
+      send-srpm-event started \
+        --srpm-name "$SRPM_INPUT_NAME" \
+        --event-time "$(date --iso-8601=seconds)"
+    '''
+
+    // 使用 returnStatus：失败也要进入结果归档和 failed 通知分支。
+    env.SRPM_SCAN_PROCESS_EXIT = sh(
+      script: 'run-srpm-scan "$SRPM_INPUT_NAME" "$SRPM_SCAN_OUTPUT_DIR"',
+      returnStatus: true
+    ).toString()
+    env.SRPM_SCAN_FINISHED_AT = sh(
+      script: 'date --iso-8601=seconds', returnStdout: true
+    ).trim()
+    // 随后执行下方的归档与终态通知；仍在本凭据作用域内。
+  }
+}</code></pre></div>
+        <div class="code-block"><div class="code-head"><span>GROOVY · 归档与完成 / 失败通知</span><button type="button" class="copy">复制</button></div><pre><code>// 接在前一片段 script 中；继承同一个 withCredentials 作用域。
+archiveArtifacts(
+  artifacts: "${env.SRPM_SCAN_OUTPUT_DIR}/*.tar.xz",
+  allowEmptyArchive: env.SRPM_SCAN_PROCESS_EXIT != '0',
+  fingerprint: true
+)
+
+if (env.SRPM_SCAN_PROCESS_EXIT == '0') {
+  sh '''
+    send-srpm-event completed \
+      --srpm-name "$SRPM_INPUT_NAME" \
+      --event-time "$SRPM_SCAN_FINISHED_AT" \
+      --csmock-exit-code "$SRPM_SCAN_PROCESS_EXIT"
+  '''
+} else {
+  sh '''
+    send-srpm-event failed \
+      --srpm-name "$SRPM_INPUT_NAME" \
+      --event-time "$SRPM_SCAN_FINISHED_AT" \
+      --csmock-exit-code "$SRPM_SCAN_PROCESS_EXIT"
+  '''
+  error("SRPM scanner failed: ${env.SRPM_SCAN_PROCESS_EXIT}")
+}
+// 扫描正常结束后仍需执行独立的 SRPM Gate，再允许 RPM 构建。</code></pre></div>
+        <div class="table-wrap"><table><thead><tr><th>工具</th><th>必填</th><th>可选 / 隐含输入</th></tr></thead><tbody>
+          <tr><td><code>run-srpm-scan</code></td><td><code>SRPM_NAME</code>：单个 <code>.src.rpm</code> 文件名</td><td><code>OUTPUT_DIR</code> 默认 <code>srpm-scan-artifacts</code>；为门户接入请显式使用 <code>srpm-scan-artifacts/$BUILD_NUMBER</code>，且必须位于 Agent 工作目录内。</td></tr>
+          <tr><td><code>send-srpm-event</code></td><td>事件名 + <code>--srpm-name</code></td><td><code>--event-time</code>、<code>--csmock-exit-code</code>；省略时间时工具生成 UTC 时间。终态建议明确传实际退出码。</td></tr>
+        </tbody></table></div>
+	<p class="source">依据：docs/demo/parallel-scan-pipeline 的 SRPM 分支。</p>
+      </div></details>
+
+      <div class="card anchor-card" id="srpm-gate">
+        <h3>B · SRPM Gate：放行的是过滤后的结果</h3>
+        <p>Scan Service 没有判断是否应继续 RPM 构建的逻辑。正式 CI 必须补充这个判断；Portal 的 <code>FINISHED</code> 只表示扫描完成且结果可用。</p>
+        <div class="table-wrap"><table><thead><tr><th>判断</th><th>接入要求</th></tr></thead><tbody>
+          <tr><td>扫描是否执行成功</td><td><code>run-srpm-scan</code> 实际退出码为 0；非零立即阻断，不进行 OBS RPM 构建。</td></tr>
+          <tr><td>结果是否可信且完整</td><td>验证 tar.xz 可读、<code>scan.ini</code> 记录正常退出、预期结果文件存在且可解析。</td></tr>
+          <tr><td>白名单过滤后是否满足策略</td><td>读取最终 <code>scan-results.js</code>、<code>scan-results-summary.txt</code> 或 <code>scan-results.err</code>，定义放行策略。</td></tr>
+          <tr><td>拒绝时如何保留证据</td><td>先归档完整报告并上报正常扫描完成，再由独立 Gate stage 令流水线失败。扫描完成但 Gate 拒绝，不应上报成“扫描器 failed”。</td></tr>
+        </tbody></table></div>
+      </div>
+
+      <details open><summary>C · RPM 扫描的必备调用<span class="summary-meta">在 rpm-scan 节点执行</span></summary><div class="details-body">
+        <p>OBS 完成正式构建后，将全部待扫描二进制 RPM 交接到 RPM 输入目录。建议先校验全部文件、计算 SHA256 并去重，再逐包执行以下片段；<code>RPM_NAME</code> 由现有 CI 赋值。</p>
+        <div class="code-block"><div class="code-head"><span>GROOVY · 单个 RPM 的登记与扫描</span><button type="button" class="copy">复制</button></div><pre><code>// 本阶段：agent { label 'rpm-scan' }
+// 在 withCredentials 中绑定 SCAN_SERVICE_INGEST_TOKEN。
+// 包名来自 OBS 产物清单，例如 docker-24.0.9-8.lns23.loongarch64.rpm。
+withEnv(["CURRENT_RPM_NAME=${rpmName}"]) {
+  env.CURRENT_RPM_SHA256 = sh(
+    script: '''
+      set -eu
+      test -s "/scan-input/$CURRENT_RPM_NAME"
+      sha256sum -- "/scan-input/$CURRENT_RPM_NAME" | awk '{print $1}'
+    ''', returnStdout: true
+  ).trim()
+  env.CURRENT_SCAN_OUTPUT_DIR =
+    "rpm-scan-artifacts/${env.BUILD_NUMBER}/${env.CURRENT_RPM_SHA256}"
+
+  sh '''
+    send-rpm-event started \
+      --rpm-name "$CURRENT_RPM_NAME" \
+      --scan-key "$CURRENT_RPM_SHA256" \
+      --rpm-sha256 "$CURRENT_RPM_SHA256" \
+      --event-time "$(date --iso-8601=seconds)"
+  '''
+  env.RPM_SCAN_PROCESS_EXIT = sh(
+    script: 'run-rpm-scan "$CURRENT_RPM_NAME" "$CURRENT_SCAN_OUTPUT_DIR"',
+    returnStatus: true
+  ).toString()
+  env.RPM_SCAN_FINISHED_AT = sh(
+    script: 'date --iso-8601=seconds', returnStdout: true
+  ).trim()
+  // 随后执行下方归档与通知；仍在当前包及凭据作用域内。
+}</code></pre></div>
+        <div class="code-block"><div class="code-head"><span>GROOVY · 成功路径：读取原始退出码 → 归档 → 通知</span><button type="button" class="copy">复制</button></div><pre><code>// 接在前一片段 withEnv 中，并处于 withCredentials 作用域内。
+// 这里只展示 RPM_SCAN_PROCESS_EXIT == '0' 的路径；失败路径见下方规则。
+env.CURRENT_CBT_EXIT_CODE = sh(
+  script: '''
+    python3 - "$CURRENT_SCAN_OUTPUT_DIR/scan-manifest.json" &lt;&lt;'PY'
+import json
+import sys
+with open(sys.argv[1], encoding="utf-8") as stream:
+    print(json.load(stream)["scanner"]["exit_code"])
+PY
+  ''', returnStdout: true
+).trim()
+
+archiveArtifacts(
+  artifacts: "${env.CURRENT_SCAN_OUTPUT_DIR}/**/*",
+  allowEmptyArchive: false,
+  fingerprint: true
+)
+sh '''
+  send-rpm-event completed \
+    --rpm-name "$CURRENT_RPM_NAME" \
+    --scan-key "$CURRENT_RPM_SHA256" \
+    --rpm-sha256 "$CURRENT_RPM_SHA256" \
+    --event-time "$RPM_SCAN_FINISHED_AT" \
+    --cbt-exit-code "$CURRENT_CBT_EXIT_CODE"
+'''</code></pre></div>
+        <div class="table-wrap"><table><thead><tr><th>工具</th><th>必填</th><th>可选 / 返回值</th></tr></thead><tbody>
+          <tr><td><code>run-rpm-scan</code></td><td><code>RPM_NAME OUTPUT_DIRECTORY</code></td><td>调用方显式使用 <code>rpm-scan-artifacts/$BUILD_NUMBER/$SHA256</code>。包装脚本返回 0 表示执行与基本报告检查成功，不表示没有 CVE。</td></tr>
+          <tr><td><code>send-rpm-event</code></td><td>事件名 + <code>--rpm-name</code> + <code>--scan-key</code> + <code>--rpm-sha256</code></td><td>两个 hash 必须为同一份 RPM 的完整 SHA256。可选 <code>--event-time</code>、<code>--cbt-exit-code</code>。</td></tr>
+        </tbody></table></div>
+	<p class="source">依据：docs/demo/parallel-scan-pipeline 的 RPM 分支</p>
+      </div></details>
+
+      <div class="card">
+        <h3>D · 必须保留的异常处理规则</h3>
+        <div class="table-wrap"><table><thead><tr><th>情况</th><th>Pipeline 应如何处理</th><th>门户 / 后续动作</th></tr></thead><tbody>
+          <tr><td>扫描工具执行失败</td><td>保存真实退出码，尽量归档已有日志，发送 <code>failed</code>。</td><td>记录扫描失败；SRPM 扫描失败时阻断后续 RPM 构建。RPM 扫描失败时由 CI 决定是否继续扫描剩余包。</td></tr>
+          <tr><td>归档失败</td><td>保留 Jenkins 基础设施错误，不发送“已成功归档”的 <code>completed</code>；不要用 <code>failed</code> 把它伪装成扫描器执行失败。</td><td>已登记任务可通过后续补偿同步确认结果不可用；修复归档后再处理。</td></tr>
+          <tr><td>通知失败</td><td>工具会保留未确认事件并返回非零。用相应 <code>replay</code> 补发即可。</td><td>重放同一事件，保持幂等；不要更换包身份或生成假的扫描退出码。</td></tr>
+          <tr><td>人为取消 / Agent 中断</td><td>资源方面，Agent 工具已实现扫描进程或一次性容器清理；门户方面，需要维护人员手动同步补偿。</td><td>中断时不一定能发出回调；需检查已登记任务并手动同步。</td></tr>
+          <tr><td>扫描完成但 Gate 拒绝</td><td>正常归档和 completed；由 CI Gate 单独失败并停止后续构建。</td><td>门户仍可为 FINISHED，这是正确的：扫描状态与是否放行不同。</td></tr>
+        </tbody></table></div>
+      </div>
+    </section>
+
+    <section id="operations">
+      <div class="section-head"><span class="section-num">04</span><div><h2>验收与运行约定</h2><p class="lead">让扫描阶段可追溯、可恢复。</p></div></div>
+      <div class="grid2">
+        <div class="card"><h3>归档必须保持约定</h3><div class="code-block"><div class="code-head"><span>JENKINS ARTIFACTS</span></div><pre><code>srpm-scan-artifacts/&lt;BUILD_NUMBER&gt;/
+└── &lt;NVR&gt;.tar.xz
+    └── &lt;NVR&gt;/
+        ├── scan.ini
+        ├── scan-results-summary.txt
+        ├── scan-results.err
+        ├── scan-results.js
+        ├── scan-results.html
+        ├── scan.log
+        └── debug/ ...
+
+rpm-scan-artifacts/&lt;BUILD_NUMBER&gt;/&lt;SHA256&gt;/
+├── scan-manifest.json
+├── scan-results.json
+├── scan-results.csv
+├── scan-results.html
+└── scan.log</code></pre></div><p class="small">这是关键文件示意。SRPM 保存整个原始压缩包；RPM 保存扫描输出目录的全部文件。路径前缀参与门户识别，不能随意改成其他目录名。</p></div>
+        <div class="card"><h3>门户状态不代表构建准入</h3><div class="table-wrap"><table><thead><tr><th>State</th><th>含义</th></tr></thead><tbody>
+          <tr><td><span class="state running">RUNNING</span></td><td>已登记开始，尚未确认完成。</td></tr>
+          <tr><td><span class="state finished">FINISHED</span></td><td>扫描结束且有效结果可用；可以包含缺陷或漏洞。</td></tr>
+          <tr><td><span class="state failed">FAILED</span></td><td>扫描阶段执行失败。</td></tr>
+          <tr><td><span class="state unavailable">NOT_AVAILABLE</span></td><td>扫描或构建已结束，但当前未取得有效结果。</td></tr>
+        </tbody></table></div><p style="margin-top:18px">完成通知只登记扫描结束，Portal 随后后台读取 Jenkins。网页状态与内容可能稍后更新；请勿将事件 API 的即时响应作为同步质量门禁。</p><p class="small">原始产物仍在 Jenkins，删除构建会影响后续查看与下载；Portal 数据库中的摘要不能恢复被删除的完整报告。</p></div>
+      </div>
+      <details><summary>通知补发与维护同步<span class="summary-meta">故障恢复工具</span></summary><div class="details-body">
+        <p>两类 Agent 均在 <code>/home/jenkins/agent/.scan-event-outbox/</code> 下使用各自的 SQLite 文件保存待发通知（后面简称 Outbox）。补发需要正确的 <code>SCAN_RESULTS_PORTAL_URL</code> 和当前 ingest Token，但不需要当前构建的包名、Job 或构建号。</p>
+        <div class="code-block"><div class="code-head"><span>AGENT · 在相应节点且已绑定 ingest 凭据的 shell 中执行</span><button type="button" class="copy">复制</button></div><pre><code># SRPM 节点
+send-srpm-event replay
+
+# RPM 节点
+send-rpm-event replay</code></pre></div>
+        <p>每次 replay 最多选取当前 Portal 目标的 n 条待处理事件（由 <code>scan-results-portal/config/config.yaml</code> 中的 <code>recent_build_limit</code>设置）；有积压时分批执行。重启容器不会自动重放，不能删除 Outbox 后再期望补发。</p>
+        <p>内部维护人员还可用独立 Operator Token 调用 <code>POST /api/v1/srpm/sync</code>、<code>POST /api/v1/rpm/sync</code>，校准已登记的 RUNNING / NOT_AVAILABLE 任务。没有定时自动同步，也不会借此发现从未发送 started 的新构建。正常流水线不需要该权限。</p>
+      </div></details>
+      <div class="card">
+        <h3>接入验收清单</h3>
+        <ul class="checklist">
+          <li>两个节点均在线；Pipeline 的标签确实匹配到相应 Agent，而非在 Controller 上执行扫描。</li>
+          <li>OBS SRPM 与 RPM 的交接目录、完整文件名、权限和构建版本对应关系可追溯；跨 Job 不会互相覆盖输入。</li>
+          <li>SRPM 单包正常扫描能够归档、显示摘要与 Logs。</li>
+          <li>Gate 对已放行结果继续构建，对残余诊断或无效结果按既定策略阻断。</li>
+          <li>同一构建输出多个 RPM 时，门户生成多条以 SHA256 区分的任务。</li>
+          <li>Outbox 持久化与 replay 可用，Jenkins 构建保留时间、门户报告大小限制和漏洞库更新安排已明确。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="sources">
+      <div class="section-head"><span class="section-num">05</span><div><h2>源码依据</h2><p class="lead">下面的相对链接适用于保留现有目录结构的本地阅读。</p></div></div>
+      <div class="card flush"><div class="table-wrap"><table><thead><tr><th>文件</th><th>本文对应内容</th></tr></thead><tbody>
+	<tr><td><a href="demo/parallel-scan-pipeline"><code>docs/demo/parallel-scan-pipeline</code></a></td><td>测试模板的两条并行分支、节点标签、凭据、哈希去重、扫描 / 归档 / 通知顺序。</td></tr>
+        <tr><td><a href="../docker-compose.yml"><code>docker-compose.yml</code></a><br><a href="../.env.example"><code>.env.example</code></a></td><td>组件、镜像、构建上下文、挂载、环境变量与 PostgreSQL 17。</td></tr>
+        <tr><td><a href="../srpm-scan-agent/scripts/run-srpm-scan"><code>srpm-scan-agent/scripts/run-srpm-scan</code></a></td><td>一次性 csmock 容器、输入校验、固定 KFP URL、独立 mock 环境与取消清理。</td></tr>
+        <tr><td><a href="../rpm-scan-agent/libexec/rpm-scan-agent/scan"><code>rpm-scan-agent/libexec/rpm-scan-agent/scan</code></a></td><td>cve-bin-tool 参数、报告校验、原始退出码、清单与漏洞库共享锁。</td></tr>
+        <tr><td><a href="../srpm-scan-agent/scripts/send-srpm-event"><code>send-srpm-event</code></a> / <a href="../rpm-scan-agent/scripts/send-rpm-event"><code>send-rpm-event</code></a><br><a href="../common/scan_agent_events/delivery.py"><code>common/scan_agent_events/delivery.py</code></a></td><td>事件参数、身份、通知 Outbox 与 replay。</td></tr>
+        <tr><td><a href="../scan-results-portal/config/config.yaml"><code>scan-results-portal/config/config.yaml</code></a><br><a href="../docs/PORTAL-DEPLOYMENT.md"><code>PORTAL-DEPLOYMENT.md</code></a></td><td>产物大小限制、展示时区，以及当前 HTTP 测试部署和企业入口约定。</td></tr>
+      </tbody></table></div></div>
+    </section>
+    <footer><span>Scan Service · Jenkins / OBS Integration Guide · 2026-11-27<br>单文件 HTML；流程与配置说明基于当前源码。OBS 适配及 Gate 策略明确标为接入项。</span><a class="top-link" href="#top">回到顶部 ↑</a></footer>
+    <p role="status" id="copy-status" class="small" aria-live="polite"></p>
+  </main>
+</div>
+<script>
+  'use strict';
+  const info = {
+    'obs-srpm': ['构建 SRPM · 由现有 CI 提供', '将一个构建对应的 .src.rpm 投递到 SRPM_SCAN_INPUT_HOST_PATH，向扫描阶段传文件名。'],
+    'handoff': ['交接 SRPM 文件', '包必须位于 SRPM_SCAN_INPUT_HOST_PATH ，该目录在扫描 Agent 中只读挂载为 /scan-input。pipeline 中只传文件名，不传 URL 或完整路径。若要跨机器投递、完整性校验及避免同名覆盖，需由现有 CI 负责。'],
+    'srpm': ['SRPM 扫描 · 由 Scan Service 实现', 'Jenkins 在 srpm-scan 节点执行 run-srpm-scan。Agent 调宿主 Docker 启动一次性 csmock 容器，每次独享 mock 根目录；固定使用 Loongson-Cloud-Community/known-false-positives 仓库作为白名单，最终归档保留过滤后的结果及调试文件。'],
+    'gate': ['SRPM Gate · CI 需要补充', '白名单过滤已实现，但本项目不提供后处理，CI 需根据扫描结果决定是否继续后续构建。'],
+    'pass': ['通过条件 · 由 CI 同步判定', '至少确认扫描执行成功、产物有效、过滤后结果满足准入策略。'],
+    'stop': ['终止后续构建', '扫描器执行失败、结果无效或 Gate 拒绝时，不进入 RPM 构建。正常扫描但 Gate 拒绝，应保留正常 completed 和归档，由 Gate 自己令流水线失败，不伪装成扫描器 failed。'],
+    'obs-rpm': ['构建 RPM · 由现有 CI 提供', 'SRPM Gate 放行后，继续现有 OBS 正式构建流程。由于一个 SRPM 可得到多个 RPM，所以后续按各 RPM 的 SHA256 建立独立扫描任务。'],
+    'handoff-rpm': ['交接 RPM 文件', '将构建出的 .rpm 投递到 RPM_SCAN_INPUT_HOST_PATH（在该扫描 Agent 中同样只读挂载为 /scan-input），并把文件名列表交给 RPM 扫描阶段。'],
+    'rpm': ['RPM 扫描 · 由 Scan Service 实现', 'Jenkins 在 rpm-scan 节点执行 run-rpm-scan。cve-bin-tool 读取持久化漏洞库，输出 JSON、CSV、HTML、日志与 scan-manifest.json。'],
+    'decision': ['后续流程 · 暂定', '后续 CI 根据漏洞结果选择处置流程。'],
+    'jenkins': ['Jenkins Controller · 调度与归档', '保留现有 Jenkins。它分配节点并运行 Pipeline，archiveArtifacts 将扫描文件归档到当前构建；Portal 用只读 API 访问这些文件。OBS 构建阶段继续使用现有构建节点。'],
+    'websocket': ['入站 Agent 连接', '两个 Agent 的 entrypoint 都执行 java -jar agent.jar，使用 -webSocket 连接 JENKINS_URL。为每个 Agent 配置独立节点名和 Secret；Pipeline 用 srpm-scan / rpm-scan 标签选择节点。'],
+    'agents': ['两个独立扫描节点', '新增 srpm-scan-agent 和 rpm-scan-agent。前者通过宿主 Docker 启动 csmock，后者直接运行 cve-bin-tool。二者都提供事件通知工具、各自持久化工作目录，并由 Jenkins 凭据绑定提供 ingest Token。'],
+    'events': ['Agent → Portal：事件 POST', 'send-srpm-event / send-rpm-event 使用 Jenkins 的 JOB_NAME 和 BUILD_NUMBER，上报 started、completed、failed 到 /api/v1/{srpm|rpm}/events。事件先写本地 Outbox，未确认时保留，可手动 replay；无需解析门户 task id。'],
+    'artifacts': ['Portal → Jenkins：只读获取原始归档', '先 archiveArtifacts，再通知 completed。Portal 后台读取构建与产物，验证并解析报告；产物查看和下载也通过 Portal 代理。数据库只存索引与结构化结果，Jenkins 的产物保留周期仍然有效。'],
+    'portal': ['Scan Results Portal · 展示与解析', '门户提供 /srpm 和 /rpm 两个入口，展示 Details / Results / Logs。接收扫描事件后从 Jenkins 拉取归档，状态 FINISHED 表示结果可用，不是准入判决。当前没有 OBS 调度或通用 Gate API。'],
+    'database': ['PostgreSQL · 结构化持久化', '当前 Compose 使用独立 PostgreSQL 17 容器与 scanportal_pgdata 命名卷。SRPM 和 RPM 在同一数据库使用不同表，保存各自任务、摘要与扫描信息；完整原始文件仍由 Jenkins 保存。']
+  };
+  const active = {flow: null, relation: null};
+  function collapse(group) {
+    active[group] = null;
+    document.getElementById(group + '-detail').hidden = true;
+    document.querySelectorAll('[aria-controls="' + group + '-detail"]').forEach(el => {
+      el.classList.remove('selected'); el.setAttribute('aria-expanded', 'false');
+    });
+  }
+  function reveal(el) {
+    const group = el.getAttribute('aria-controls').replace('-detail', '');
+    const key = el.dataset.info;
+    if (active[group] === el) { collapse(group); return; }
+    collapse(group);
+    const drawer = document.getElementById(group + '-detail');
+    const body = drawer.querySelector('.drawer-body');
+    const title = document.createElement('h4'); title.textContent = info[key][0];
+    const text = document.createElement('p'); text.textContent = info[key][1];
+    body.replaceChildren(title, text);
+    drawer.hidden = false; active[group] = el;
+    el.classList.add('selected'); el.setAttribute('aria-expanded', 'true');
+  }
+  document.querySelectorAll('[data-info]').forEach(el => {
+    el.addEventListener('click', () => reveal(el));
+    el.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(el); }
+    });
+  });
+  document.querySelectorAll('[data-close]').forEach(button => {
+    button.addEventListener('click', () => {
+      const el = active[button.dataset.close]; collapse(button.dataset.close); if (el) el.focus();
+    });
+  });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') { collapse('flow'); collapse('relation'); } });
+  document.querySelectorAll('.copy').forEach(button => button.addEventListener('click', async () => {
+    const text = button.closest('.code-block').querySelector('code').textContent;
+    let copied = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); copied = true; }
+      else {
+        const field = document.createElement('textarea'); field.value = text;
+        field.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.append(field); field.select();
+        try { copied = document.execCommand('copy'); } finally { field.remove(); button.focus(); }
+      }
+    } catch (_) { copied = false; }
+    document.getElementById('copy-status').textContent = copied ? '代码已复制。' : '浏览器限制了自动复制，请手动选择代码。';
+    button.textContent = copied ? '已复制' : '请手动复制';
+    setTimeout(() => { button.textContent = '复制'; }, 2200);
+  }));
+  const printStates = new Map();
+  window.addEventListener('beforeprint', () => {
+    document.querySelectorAll('details').forEach(el => { printStates.set(el, el.open); el.open = true; });
+  });
+  window.addEventListener('afterprint', () => { printStates.forEach((open, el) => { el.open = open; }); printStates.clear(); });
+  document.getElementById('print-button').addEventListener('click', () => window.print());
+  if ('IntersectionObserver' in window) {
+    const links = [...document.querySelectorAll('.toc a')];
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(entry => entry.isIntersecting).sort((a,b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (!visible.length) return;
+      links.forEach(link => link.classList.toggle('active', link.getAttribute('href') === '#' + visible[0].target.id));
+    }, {rootMargin: '-5% 0px -65% 0px', threshold: 0});
+    document.querySelectorAll('main section').forEach(section => observer.observe(section));
+  }
+</script>
+</body>
+</html>

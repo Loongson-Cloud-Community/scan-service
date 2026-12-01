@@ -1,0 +1,368 @@
+pipeline {
+    agent none
+
+    options {
+        timestamps()
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+    }
+
+    parameters {
+        text(
+            name: 'RPM_NAMES',
+            description: 'RPM file names inside /scan-input, one per line'
+        )
+        string(
+            name: 'SRPM_NAME',
+            description: 'SRPM file name inside the srpm-scan-agent input directory, not a full path'
+        )
+    }
+
+    stages {
+        stage('Package scans') {
+            failFast false
+
+            parallel {
+                stage('RPM scans') {
+                    agent { label 'rpm-scan' }
+
+                    environment {
+                        SCAN_SERVICE_INGEST_TOKEN = credentials('scan-service-ingest-token')
+                    }
+
+                    stages {
+                        stage('Run RPM scans') {
+                            steps {
+                                script {
+                                    def rawNames = params.RPM_NAMES ?: ''
+                                    def rpmNames = rawNames
+                                        .readLines()
+                                        .collect { it.trim() }
+                                        .findAll { it }
+                                        .unique()
+
+                                    if (rpmNames.isEmpty()) {
+                                        error('RPM_NAMES must contain at least one RPM file name')
+                                    }
+
+                                    rpmNames.each { rpmName ->
+                                        if (rpmName.contains('/') ||
+                                            rpmName == '.' || rpmName == '..') {
+                                            error("Invalid RPM file name: ${rpmName}")
+                                        }
+                                        if (!rpmName.endsWith('.rpm')) {
+                                            error("RPM_NAMES entries must end with .rpm: ${rpmName}")
+                                        }
+                                    }
+
+                                    // Validate every input before sending any
+                                    // started event. Identical RPM content is
+                                    // scanned only once.
+                                    def rpmsBySha = [:]
+                                    rpmNames.each { rpmName ->
+                                        def rpmSha256 = withEnv(["CURRENT_RPM_NAME=${rpmName}"]) {
+                                            sh(
+                                                script: 'set -eu; rpm_path="/scan-input/$CURRENT_RPM_NAME"; test -s "$rpm_path"; sha256sum -- "$rpm_path" | awk \'{print $1}\'',
+                                                returnStdout: true
+                                            ).trim()
+                                        }
+                                        if (rpmsBySha.containsKey(rpmSha256)) {
+                                            echo("Skipping ${rpmName}: identical content is already queued as ${rpmsBySha[rpmSha256]['name']}")
+                                        } else {
+                                            rpmsBySha[rpmSha256] = [name: rpmName, sha256: rpmSha256]
+                                        }
+                                    }
+
+                                    def failedRpmNames = []
+                                    for (rpm in rpmsBySha.values().toList()) {
+                                        def rpmName = rpm['name']
+                                        def rpmSha256 = rpm['sha256']
+                                        def outputDir = "rpm-scan-artifacts/${env.BUILD_NUMBER}/${rpmSha256}"
+                                        def startedAt = sh(
+                                            script: 'date --iso-8601=seconds',
+                                            returnStdout: true
+                                        ).trim()
+                                        def finishedAt = startedAt
+                                        def processExit = '2'
+                                        def cbtExitCode = '2'
+                                        boolean started = false
+                                        boolean terminalSent = false
+
+                                        try {
+                                            withEnv([
+                                                "CURRENT_RPM_NAME=${rpmName}",
+                                                "CURRENT_RPM_SHA256=${rpmSha256}",
+                                                "CURRENT_SCAN_STARTED_AT=${startedAt}"
+                                            ]) {
+                                                sh '''
+                                                    set -eu
+                                                    send-rpm-event started \
+                                                      --scan-key "$CURRENT_RPM_SHA256" \
+                                                      --rpm-name "$CURRENT_RPM_NAME" \
+                                                      --rpm-sha256 "$CURRENT_RPM_SHA256" \
+                                                      --event-time "$CURRENT_SCAN_STARTED_AT"
+                                                '''
+                                            }
+                                            started = true
+
+                                            processExit = withEnv([
+                                                "CURRENT_RPM_NAME=${rpmName}",
+                                                "CURRENT_RPM_SHA256=${rpmSha256}",
+                                                "CURRENT_SCAN_OUTPUT_DIR=${outputDir}"
+                                            ]) {
+                                                sh(
+                                                    script: '''
+                                                        set -eu
+                                                        case "$CURRENT_RPM_SHA256" in
+                                                          *[!0-9a-f]*) echo "Invalid RPM scan key" >&2; exit 2 ;;
+                                                        esac
+                                                        rm -rf -- "$CURRENT_SCAN_OUTPUT_DIR"
+                                                        run-rpm-scan "$CURRENT_RPM_NAME" "$CURRENT_SCAN_OUTPUT_DIR"
+                                                    ''',
+                                                    returnStatus: true
+                                                ).toString()
+                                            }
+                                            finishedAt = sh(
+                                                script: 'date --iso-8601=seconds',
+                                                returnStdout: true
+                                            ).trim()
+
+                                            if (fileExists("${outputDir}/scan-manifest.json")) {
+                                                cbtExitCode = withEnv([
+                                                    "CURRENT_SCAN_OUTPUT_DIR=${outputDir}"
+                                                ]) {
+                                                    sh(
+                                                        script: '''
+                                                            python3 - "$CURRENT_SCAN_OUTPUT_DIR/scan-manifest.json" <<'PY'
+import json
+import sys
+print(json.load(open(sys.argv[1], encoding="utf-8"))["scanner"]["exit_code"])
+PY
+                                                        ''',
+                                                        returnStdout: true
+                                                    ).trim()
+                                                }
+                                            } else {
+                                                cbtExitCode = processExit
+                                            }
+
+                                            if (processExit == '0') {
+                                                archiveArtifacts(
+                                                    artifacts: "${outputDir}/**/*",
+                                                    allowEmptyArchive: false,
+                                                    fingerprint: true
+                                                )
+                                                withEnv([
+                                                    "CURRENT_RPM_NAME=${rpmName}",
+                                                    "CURRENT_RPM_SHA256=${rpmSha256}",
+                                                    "CURRENT_SCAN_FINISHED_AT=${finishedAt}",
+                                                    "CURRENT_CBT_EXIT_CODE=${cbtExitCode}"
+                                                ]) {
+                                                    sh '''
+                                                        set -eu
+                                                        send-rpm-event completed \
+                                                          --scan-key "$CURRENT_RPM_SHA256" \
+                                                          --rpm-name "$CURRENT_RPM_NAME" \
+                                                          --rpm-sha256 "$CURRENT_RPM_SHA256" \
+                                                          --event-time "$CURRENT_SCAN_FINISHED_AT" \
+                                                          --cbt-exit-code "$CURRENT_CBT_EXIT_CODE"
+                                                    '''
+                                                }
+                                                terminalSent = true
+                                                echo("RPM scan completed: ${rpmName}")
+                                            } else {
+                                                if (fileExists(outputDir)) {
+                                                    try {
+                                                        archiveArtifacts(
+                                                            artifacts: "${outputDir}/**/*",
+                                                            allowEmptyArchive: true,
+                                                            fingerprint: true
+                                                        )
+                                                    } catch (Exception archiveError) {
+                                                        echo("Unable to archive partial RPM results for ${rpmName}: ${archiveError.message}")
+                                                    }
+                                                }
+                                                withEnv([
+                                                    "CURRENT_RPM_NAME=${rpmName}",
+                                                    "CURRENT_RPM_SHA256=${rpmSha256}",
+                                                    "CURRENT_SCAN_FINISHED_AT=${finishedAt}",
+                                                    "CURRENT_CBT_EXIT_CODE=${cbtExitCode}"
+                                                ]) {
+                                                    sh '''
+                                                        set -eu
+                                                        send-rpm-event failed \
+                                                          --scan-key "$CURRENT_RPM_SHA256" \
+                                                          --rpm-name "$CURRENT_RPM_NAME" \
+                                                          --rpm-sha256 "$CURRENT_RPM_SHA256" \
+                                                          --event-time "$CURRENT_SCAN_FINISHED_AT" \
+                                                          --cbt-exit-code "$CURRENT_CBT_EXIT_CODE"
+                                                    '''
+                                                }
+                                                terminalSent = true
+                                                failedRpmNames.add(rpmName)
+                                                echo("RPM scan failed: ${rpmName} (exit code ${processExit})")
+                                            }
+                                        } catch (InterruptedException interrupted) {
+                                            throw interrupted
+                                        } catch (Exception scanError) {
+                                            if (started && !terminalSent) {
+                                                try {
+                                                    withEnv([
+                                                        "CURRENT_RPM_NAME=${rpmName}",
+                                                        "CURRENT_RPM_SHA256=${rpmSha256}",
+                                                        "CURRENT_CBT_EXIT_CODE=${cbtExitCode}"
+                                                    ]) {
+                                                        sh '''
+                                                            set +e
+                                                            send-rpm-event failed \
+                                                              --scan-key "$CURRENT_RPM_SHA256" \
+                                                              --rpm-name "$CURRENT_RPM_NAME" \
+                                                              --rpm-sha256 "$CURRENT_RPM_SHA256" \
+                                                              --event-time "$(date --iso-8601=seconds)" \
+                                                              --cbt-exit-code "$CURRENT_CBT_EXIT_CODE"
+                                                        '''
+                                                    }
+                                                } catch (Exception eventError) {
+                                                    echo("Unable to publish failed event for ${rpmName}: ${eventError.message}")
+                                                }
+                                            }
+                                            failedRpmNames.add(rpmName)
+                                            echo("RPM scan aborted: ${rpmName}: ${scanError.message}")
+                                        }
+                                    }
+
+                                    if (!failedRpmNames.isEmpty()) {
+                                        error("RPM scans failed for: ${failedRpmNames.unique().join(', ')}")
+                                    }
+                                    echo("All RPM scans completed successfully: ${rpmsBySha.size()} unique package(s)")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                stage('SRPM scan') {
+                    agent { label 'srpm-scan' }
+
+                    environment {
+                        SCAN_SERVICE_INGEST_TOKEN = credentials('scan-service-ingest-token')
+                        SRPM_TERMINAL_EVENT_SENT = 'false'
+                    }
+
+                    stages {
+                        stage('Prepare SRPM scan') {
+                            steps {
+                                script {
+                                    env.SRPM_INPUT_NAME = params.SRPM_NAME.trim()
+                                    if (!env.SRPM_INPUT_NAME || env.SRPM_INPUT_NAME.contains('/') ||
+                                        env.SRPM_INPUT_NAME == '.' || env.SRPM_INPUT_NAME == '..') {
+                                        error('SRPM_NAME must be a file name without path components')
+                                    }
+                                    if (!env.SRPM_INPUT_NAME.endsWith('.src.rpm')) {
+                                        error('SRPM_NAME must end with .src.rpm')
+                                    }
+                                    if (sh(
+                                        script: 'test -s "/scan-input/$SRPM_INPUT_NAME"',
+                                        returnStatus: true
+                                    ) != 0) {
+                                        error("SRPM input does not exist or is empty: /scan-input/${env.SRPM_INPUT_NAME}")
+                                    }
+                                    // A per-build directory prevents concurrent
+                                    // builds of this job from deleting each
+                                    // other's csmock output in the shared
+                                    // node workspace.
+                                    env.SRPM_SCAN_OUTPUT_DIR = "srpm-scan-artifacts/${env.BUILD_NUMBER}"
+                                    env.SRPM_SCAN_STARTED_AT = sh(
+                                        script: 'date --iso-8601=seconds',
+                                        returnStdout: true
+                                    ).trim()
+
+                                    sh '''
+                                        set -eu
+                                        send-srpm-event started \
+                                          --srpm-name "$SRPM_INPUT_NAME" \
+                                          --event-time "$SRPM_SCAN_STARTED_AT"
+                                    '''
+                                }
+                            }
+                        }
+
+                        stage('Run SRPM scan') {
+                            steps {
+                                script {
+                                    // run-srpm-scan returns the disposable
+                                    // csmock container's exit code.
+                                    env.SRPM_SCAN_PROCESS_EXIT = sh(
+                                        script: '''
+                                            set -eu
+                                            rm -rf -- "$SRPM_SCAN_OUTPUT_DIR"
+                                            run-srpm-scan "$SRPM_INPUT_NAME" "$SRPM_SCAN_OUTPUT_DIR"
+                                        ''',
+                                        returnStatus: true
+                                    ).toString()
+                                    env.SRPM_SCAN_FINISHED_AT = sh(
+                                        script: 'date --iso-8601=seconds',
+                                        returnStdout: true
+                                    ).trim()
+                                    env.CSMOCK_EXIT_CODE = env.SRPM_SCAN_PROCESS_EXIT
+                                }
+                            }
+                        }
+
+                        stage('Archive SRPM scan result') {
+                            steps {
+                                archiveArtifacts(
+                                    artifacts: "${env.SRPM_SCAN_OUTPUT_DIR}/*.tar.xz",
+                                    allowEmptyArchive: false,
+                                    fingerprint: true
+                                )
+                            }
+                        }
+
+                        stage('Publish SRPM scan state') {
+                            steps {
+                                script {
+                                    env.SRPM_TERMINAL_EVENT_SENT = 'true'
+                                    if (env.SRPM_SCAN_PROCESS_EXIT == '0') {
+                                        sh '''
+                                            set -eu
+                                            send-srpm-event completed \
+                                              --srpm-name "$SRPM_INPUT_NAME" \
+                                              --event-time "$SRPM_SCAN_FINISHED_AT" \
+                                              --csmock-exit-code "$CSMOCK_EXIT_CODE"
+                                        '''
+                                    } else {
+                                        sh '''
+                                            set -eu
+                                            send-srpm-event failed \
+                                              --srpm-name "$SRPM_INPUT_NAME" \
+                                              --event-time "$SRPM_SCAN_FINISHED_AT" \
+                                              --csmock-exit-code "$CSMOCK_EXIT_CODE"
+                                        '''
+                                        error("SRPM scan failed with exit code ${env.SRPM_SCAN_PROCESS_EXIT}")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    post {
+                        failure {
+                            script {
+                                if (env.SRPM_INPUT_NAME?.trim() && env.SRPM_TERMINAL_EVENT_SENT != 'true') {
+                                    sh '''
+                                        set +e
+                                        send-srpm-event failed \
+                                          --srpm-name "$SRPM_INPUT_NAME" \
+                                          --event-time "$(date --iso-8601=seconds)" \
+                                          --csmock-exit-code "${CSMOCK_EXIT_CODE:-2}"
+                                    '''
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

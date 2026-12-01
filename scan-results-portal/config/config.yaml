@@ -13,15 +13,17 @@ artifacts:
   max_parse_bytes: 16777216
   # 通过门户查看或下载单个 Jenkins 原始产物的大小上限（字节）。
   max_download_bytes: 1073741824
-  # 单个 SRPM 归档的大小上限（字节），也限制单次 SRPM 同步的累计归档下载量。
+
+  ### SRPM 扫描结果压缩包通常很小且内部文件数量固定，以下配置一般无需特别更改 ###
+  # 单个 SRPM 扫描归档的大小上限（字节），也限制单次 SRPM 同步的累计归档下载量。
   max_archive_bytes: 134217728
-  # 单个 SRPM 归档的成员数上限（含目录），也限制单次 SRPM 同步的累计成员数。
+  # 单个 SRPM 扫描归档的成员数上限（含目录），也限制单次 SRPM 同步的累计成员数。
   max_archive_members: 4096
-  # SRPM 归档中单个普通文件解压后的大小上限（字节）。
+  # SRPM 扫描归档中单个普通文件解压后的大小上限（字节）。
   max_archive_member_bytes: 67108864
-  # 单个 SRPM 归档内普通文件的总大小上限（字节），也限制单次 SRPM 同步的累计解压量。
+  # 单个 SRPM 扫描归档内普通文件的总大小上限（字节），也限制单次 SRPM 同步的累计解压量。
   max_archive_uncompressed_bytes: 536870912
-  # SRPM 归档内普通文件总大小与归档大小的比值上限，用于拦截异常高压缩比。
+  # SRPM 扫描归档内普通文件总大小与归档大小的比值上限，用于拦截异常高压缩比。
   max_archive_compression_ratio: 200
   # 单次 SRPM 同步最多尝试的归档数，包含损坏、超限及格式不支持的归档。
   max_sync_archives: 16
