@@ -17,6 +17,7 @@ WEB_LIST_FIELDS = (
 WEB_DETAIL_FIELDS = (
     "id", "rpm_name", "name", "epoch", "version", "release", "architecture", "source_rpm",
     "scanner", "scanner_version", "scanner_args", "state", "triggered_by", "created_at",
+    "jenkins_job_full_name", "jenkins_build_number",
     "finished_at", "total_vulnerabilities", "critical_count", "high_count",
     "medium_count", "low_count", "unknown_count",
 )

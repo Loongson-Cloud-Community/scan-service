@@ -236,6 +236,16 @@ def test_web_detail_loads_only_visible_result_data(portal):
     assert "2026-11-06 10:00:00" not in response.text
     for text in ("Details", "Results", "Logs", "demo.", "test-user", "scan.log", "[download]"):
         assert text in response.text
+    detail_rows = (
+        "<tr><th>Triggered by</th><td>test-user</td></tr>",
+        "<tr><th>Jenkins Job</th><td>packages/demo</td></tr>",
+        "<tr><th>Jenkins Build</th><td>7</td></tr>",
+        "<tr><th>Created</th>",
+    )
+    for row in detail_rows:
+        assert row in response.text
+    positions = [response.text.index(row) for row in detail_rows]
+    assert positions == sorted(positions)
     if portal.kind == "srpm":
         for text in ("custom-csmock", "csmock --test", "test-mock", "gcc", "warning"):
             assert text in response.text

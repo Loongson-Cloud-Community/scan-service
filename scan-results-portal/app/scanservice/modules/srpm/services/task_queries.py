@@ -16,6 +16,7 @@ WEB_LIST_FIELDS = (
 )
 WEB_DETAIL_FIELDS = (
     "id", "srpm_name", "nvr", "scan_result", "triggered_by", "created_at", "finished_at",
+    "jenkins_job_full_name", "jenkins_build_number",
     "scan_metadata", "enabled_plugins", "mock_config", "total_findings",
 )
 

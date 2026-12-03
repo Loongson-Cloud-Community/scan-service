@@ -29,6 +29,8 @@
     <tr><th>Args</th><td>{{ task.scanner_args|join(" ") if task.scanner_args else "—" }}</td></tr>
     <tr><th>State</th><td>{{ task.state }}</td></tr>
     <tr><th>Triggered by</th><td>{{ task.triggered_by or "—" }}</td></tr>
+    <tr><th>Jenkins Job</th><td>{{ task.jenkins_job_full_name }}</td></tr>
+    <tr><th>Jenkins Build</th><td>{{ task.jenkins_build_number }}</td></tr>
     <tr><th>Created</th><td>{{ task.created_at|timestamp }}</td></tr>
     <tr><th>Finished</th><td>{{ task.finished_at|timestamp }}</td></tr>
   </tbody></table>
